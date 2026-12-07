@@ -1,0 +1,222 @@
+{
+  "name": "Make a long document without holding the workflow: callback URL and Wait node",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Long documents: callback + Wait\nAn ebook can take longer than a node may wait. Here the workflow pauses on the **Wait** node and costs nothing while the run goes on. BuildPDFs POSTs the end of the run to `$execution.resumeUrl`.\n\nThe Wait node does not check the signature, so **Get the run** reads the run again from BuildPDFs before the workflow trusts it.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 540,
+        "width": 460
+      },
+      "id": "dff20df8-aa36-5fff-b54d-799a274e8fa7",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        -360
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5ce1f85b-bbf8-5f3b-9622-3e573cf719a5",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "prompt": "Write and design a 30-page ebook: \"The first 90 days of a new manager\". Ten chapters, a worksheet after each chapter.",
+        "templateId": "",
+        "waitFor": "nothing",
+        "options": {
+          "type": "ebook",
+          "callbackUrl": "={{ $execution.resumeUrl }}"
+        }
+      },
+      "id": "7701efe2-0ccf-54a0-8fd2-e1a768cc98a7",
+      "name": "Start the ebook",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 60,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "id": "797ec866-4e52-554e-9f72-3deadd6656ab",
+      "name": "Wait for BuildPDFs",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "webhookId": "5d52da4c-17df-5173-a49d-0285cca6f1fe"
+    },
+    {
+      "parameters": {
+        "resource": "run",
+        "operation": "get",
+        "runId": "={{ $('Start the ebook').item.json.run.id }}"
+      },
+      "id": "7a1f0c5b-d003-57f7-b81c-edf87a2cc584",
+      "name": "Get the run",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "succeeded"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a6227a03-2ea6-5bfb-8274-a4b74d8fef0a",
+      "name": "Succeeded",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "export",
+        "binaryPropertyName": "data",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.documentId }}"
+        }
+      },
+      "id": "fb34d3b7-4b95-54af-989f-f8aaa23f28f2",
+      "name": "Export the PDF",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=The run ended with status {{ $json.status }}: {{ $json.error }}"
+      },
+      "id": "f6fe9009-dbb2-5bfe-8ba5-662cb48037f5",
+      "name": "Run did not succeed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Start the ebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start the ebook": {
+      "main": [
+        [
+          {
+            "node": "Wait for BuildPDFs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for BuildPDFs": {
+      "main": [
+        [
+          {
+            "node": "Get the run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the run": {
+      "main": [
+        [
+          {
+            "node": "Succeeded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Succeeded": {
+      "main": [
+        [
+          {
+            "node": "Export the PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run did not succeed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "Starts a run with Wait For = Nothing and a callback URL of $execution.resumeUrl. The Wait node sleeps until BuildPDFs posts the end of the run, then the run is read again from BuildPDFs and the PDF is exported."
+  }
+}

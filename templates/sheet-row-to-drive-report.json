@@ -1,0 +1,258 @@
+{
+  "name": "Make a branded PDF report for each \"Ready\" row in Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Sheet row → PDF report → Drive → link back\nColumns: `Client`, `Brief`, `Status`, `PDF`, `Share link`.\nSet Status to **Ready** to make a report.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add Google Sheets and Google Drive credentials and pick your sheet and folder.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 500,
+        "width": 440
+      },
+      "id": "175d5b2c-cbfb-5085-a194-233f8a20c10c",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "event": "rowUpdate",
+        "options": {}
+      },
+      "id": "974c0053-35af-5111-9324-fa20d52cbdd7",
+      "name": "New or changed row",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.Status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Ready"
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.PDF }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3a07bdd6-17b4-52f0-b576-cc1a155bcf96",
+      "name": "Status is Ready and no PDF yet",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "prompt": "=Make a 4-page client report for {{ $json.Client }}. Brief: {{ $json.Brief }}. Cover with the client name, an executive summary, findings and next steps.",
+        "templateId": "",
+        "waitFor": "pdf",
+        "binaryPropertyName": "data",
+        "maxWaitSeconds": 600,
+        "options": {
+          "title": "={{ $json.Client }} report",
+          "type": "report"
+        }
+      },
+      "id": "4483b7d7-794b-5752-ba59-a35479355bcd",
+      "name": "Design the report",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        460,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.export.filename }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "id": "26863147-df39-5014-893b-7c282b4d8db3",
+      "name": "Upload to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        700,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "share",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Design the report').item.json.document.id }}"
+        }
+      },
+      "id": "79c85d87-0608-55cb-b202-bf2e6e8c6347",
+      "name": "Share link",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        940,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "row_number"
+          ],
+          "value": {
+            "row_number": "={{ $('New or changed row').item.json.row_number }}",
+            "PDF": "={{ $('Upload to Drive').item.json.webViewLink }}",
+            "Share link": "={{ $json.url }}",
+            "Status": "Done"
+          }
+        },
+        "options": {}
+      },
+      "id": "a8a34ddd-ac92-581d-a7b0-298d4eb228fc",
+      "name": "Write links to the row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1180,
+        -20
+      ]
+    }
+  ],
+  "connections": {
+    "New or changed row": {
+      "main": [
+        [
+          {
+            "node": "Status is Ready and no PDF yet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status is Ready and no PDF yet": {
+      "main": [
+        [
+          {
+            "node": "Design the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Design the report": {
+      "main": [
+        [
+          {
+            "node": "Upload to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Drive": {
+      "main": [
+        [
+          {
+            "node": "Share link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share link": {
+      "main": [
+        [
+          {
+            "node": "Write links to the row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "When a row gets Status = Ready, BuildPDFs designs a report from the row, the PDF goes to Google Drive, and the share link and Drive link are written back to the row."
+  }
+}

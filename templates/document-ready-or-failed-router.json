@@ -1,0 +1,184 @@
+{
+  "name": "Deliver every finished BuildPDFs document, and alert on failed runs",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Document ready → PDF to your inbox; run failed → Slack\nWorks for documents made in BuildPDFs or by other workflows.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add Gmail and Slack credentials.\n4. n8n must be on a public https address.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 480,
+        "width": 440
+      },
+      "id": "719c4311-a47d-5834-b6ec-f20fbef79b1e",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "events": [
+          "run.succeeded",
+          "run.failed"
+        ]
+      },
+      "id": "44ea4335-5182-58be-b012-4513e1902f3f",
+      "name": "Run ended",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "cdecafaf-8ac8-59ca-b573-9125623ea905"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.type }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "run.succeeded"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d94775dc-587a-5657-a91d-4d8ccaa63352",
+      "name": "Succeeded",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "export",
+        "binaryPropertyName": "data",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.data.document.id }}"
+        }
+      },
+      "id": "201095eb-eb4f-5b4f-ab38-ff0a7e58f3c5",
+      "name": "Export the PDF",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        480,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "=Ready: {{ $json.filename }}",
+        "emailType": "text",
+        "message": "=Your document is ready ({{ $json.pages }} pages).",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "data"
+              }
+            ]
+          }
+        }
+      },
+      "id": "8ce7456c-d001-5669-9518-552113a58168",
+      "name": "Email it to me",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        720,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#alerts"
+        },
+        "text": "=A BuildPDFs run failed on *{{ $json.data.document.title }}*: {{ $json.data.run.error }}",
+        "otherOptions": {}
+      },
+      "id": "525ef670-1bb9-56a3-9841-294ff922a081",
+      "name": "Alert in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Run ended": {
+      "main": [
+        [
+          {
+            "node": "Succeeded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Succeeded": {
+      "main": [
+        [
+          {
+            "node": "Export the PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export the PDF": {
+      "main": [
+        [
+          {
+            "node": "Email it to me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "The BuildPDFs Trigger listens for Document Ready and Run Failed. Ready documents are exported and emailed to you; failed runs post the reason to Slack."
+  }
+}

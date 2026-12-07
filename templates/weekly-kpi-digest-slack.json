@@ -1,0 +1,213 @@
+{
+  "name": "Weekly KPI digest as a designed PDF in Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly numbers → PDF digest → Slack\nChange the SQL to your tables. The numbers go to BuildPDFs as **Content** (Markdown), so the AI uses them as they are and does not make numbers up.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add Postgres and Slack credentials.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 480,
+        "width": 420
+      },
+      "id": "ae09dd12-c1c8-5070-aad1-d8c8615f643a",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -340,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "bab51f39-82aa-5fa8-9933-d12f71b0d528",
+      "name": "Every Monday 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select date_trunc('day', created_at)::date as day, count(*) as orders, sum(total) as revenue\nfrom orders where created_at >= now() - interval '7 days'\ngroup by 1 order by 1;",
+        "options": {}
+      },
+      "id": "2905e33f-e676-5acc-95a6-c93f6071d924",
+      "name": "Last week's numbers",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((item) => item.json);\nconst lines = ['| Day | Orders | Revenue |', '|---|---:|---:|'];\nfor (const r of rows) lines.push(`| ${r.day} | ${r.orders} | ${r.revenue} |`);\nreturn [{ json: { table: lines.join('\\n'), days: rows.length } }];"
+      },
+      "id": "9feba1f9-62ed-533f-9dfe-52b948999631",
+      "name": "Numbers as a Markdown table",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.days }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ac0edc3c-8083-5d7e-b96b-5263b6d657ac",
+      "name": "Has data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "prompt": "=Make a 3-page weekly KPI digest for the week ending {{ $now.toFormat(\"d LLL yyyy\") }}. Use only the numbers in content.md: a cover with the totals, a chart of revenue by day and a short \"what changed\" page.",
+        "templateId": "",
+        "waitFor": "pdf",
+        "binaryPropertyName": "data",
+        "maxWaitSeconds": 600,
+        "options": {
+          "type": "report",
+          "content": "={{ $json.table }}",
+          "contentFormat": "markdown",
+          "contentFilename": "content.md"
+        }
+      },
+      "id": "d0b6118d-2cbe-5704-8239-f9fac06f46ef",
+      "name": "Design the digest",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "options": {
+          "channelIds": [
+            "C0123456789"
+          ],
+          "initialComment": "This week's KPI digest",
+          "fileName": "={{ $json.export.filename }}"
+        }
+      },
+      "id": "7a6c75bc-2825-53e7-a989-a4fed7ba4d51",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        -20
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 8:00": {
+      "main": [
+        [
+          {
+            "node": "Last week's numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Last week's numbers": {
+      "main": [
+        [
+          {
+            "node": "Numbers as a Markdown table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Numbers as a Markdown table": {
+      "main": [
+        [
+          {
+            "node": "Has data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has data": {
+      "main": [
+        [
+          {
+            "node": "Design the digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Design the digest": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "Every Monday a Postgres query gets last week's numbers. BuildPDFs turns them into a 3-page digest and the PDF is posted to a Slack channel."
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "name": "Send each Stripe buyer a personal PDF guide",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Stripe purchase → personal PDF → email\nStripe can send an event more than once; **Remove Duplicates** drops repeats by event ID, so a buyer gets one PDF.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add Stripe and Gmail credentials.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 460,
+        "width": 420
+      },
+      "id": "8acced2e-8bd8-5868-b084-fb9004f25989",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -340,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "events": [
+          "checkout.session.completed"
+        ]
+      },
+      "id": "23808871-a38a-5201-8abd-ac2bb8382729",
+      "name": "Checkout completed",
+      "type": "n8n-nodes-base.stripeTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "18e7a232-f144-5a9e-8372-8210d8e41e27"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      },
+      "id": "5734c802-e0c7-54c4-b335-29c632d7e7d6",
+      "name": "Only new events",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.data.object.customer_details.email }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c4f19d6e-d9c5-553e-b81a-e474face999b",
+      "name": "Has an email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "prompt": "=Make a 5-page welcome guide for {{ $json.data.object.customer_details.name }}, who just bought our course. Include a personal welcome, the first-week plan and a checklist.",
+        "templateId": "",
+        "waitFor": "pdf",
+        "binaryPropertyName": "data",
+        "maxWaitSeconds": 600,
+        "options": {
+          "type": "guide",
+          "title": "=Welcome, {{ $json.data.object.customer_details.name }}"
+        }
+      },
+      "id": "0348d293-f187-5615-b1e5-5a04d4368139",
+      "name": "Design the guide",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -20
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Has an email').item.json.data.object.customer_details.email }}",
+        "subject": "Your welcome guide",
+        "emailType": "text",
+        "message": "Thank you for your purchase. Your personal guide is attached.",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "data"
+              }
+            ]
+          }
+        }
+      },
+      "id": "ac38d24e-f98f-5793-bd0f-540eb16a2b84",
+      "name": "Email the guide",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        -20
+      ]
+    }
+  ],
+  "connections": {
+    "Checkout completed": {
+      "main": [
+        [
+          {
+            "node": "Only new events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new events": {
+      "main": [
+        [
+          {
+            "node": "Has an email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has an email": {
+      "main": [
+        [
+          {
+            "node": "Design the guide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Design the guide": {
+      "main": [
+        [
+          {
+            "node": "Email the guide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "After a Stripe checkout, BuildPDFs makes a guide with the buyer's name and product, and Gmail sends it. Repeated Stripe events are dropped by event ID."
+  }
+}

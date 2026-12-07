@@ -1,0 +1,93 @@
+# Publishes @buildpdfs/n8n-nodes-buildpdfs to npm with provenance when a version tag is pushed.
+#
+# WHERE THIS FILE RUNS
+# In the pdfgen monorepo this file is inert: GitHub reads workflows only from
+# the repository root's .github/workflows, not from integrations/n8n/.github.
+# It runs in the PUBLIC mirror BuildPDFs-HQ/n8n-nodes-buildpdfs, where
+# integrations/n8n is the repository root (git subtree split). n8n requires
+# npm provenance for verification, and npm makes provenance only for public
+# repositories, so publishing from the private monorepo cannot work.
+#
+# NO SECRETS
+# This workflow uses npm Trusted Publishing (OIDC) only. There is no npm
+# token and no repository secret. Do not add one.
+#
+# ONE-TIME SETUP (owner, after the first version is on npm)
+#   The first version (0.1.0) is published by hand from the owner's laptop,
+#   because npm adds a trusted publisher only to a package that exists.
+#   Then: npm → package → Settings → Trusted Publishers → GitHub Actions:
+#     owner BuildPDFs-HQ, repository @buildpdfs/n8n-nodes-buildpdfs, workflow publish.yml
+#
+# RELEASE
+#   In the mirror: npm run release (lint, build, version bump, changelog,
+#   commit, tag, push). The tag push starts this workflow.
+#
+# The file name is publish.yml because n8n's docs and `n8n-node release`
+# use that name. Based on the publish.yml of the n8n-node starter
+# (@n8n/node-cli 0.57.4).
+
+name: Publish @buildpdfs/n8n-nodes-buildpdfs
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      # Needed for the OIDC token: npm Trusted Publishing and provenance.
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The full history, so the check below can find main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag and the commit
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "The tag $TAG is not the package.json version $VERSION." >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "The tagged commit is not on main. Tag a commit on main." >&2
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          # npm 11.5.1 or later is needed for Trusted Publishing; Node 24 has it.
+          node-version: '24'
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Check the npm version
+        run: |
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) { console.error("npm " + process.argv[1] + " is older than 11.5.1"); process.exit(1); }' "$(npm --version)"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build and load dist/ as n8n does
+        run: |
+          npm run build
+          npm run smoke
+
+      - name: Release
+        # In CI, `npm run release` runs lint and build, then `npm publish`
+        # with NPM_CONFIG_PROVENANCE=true. npm signs in with the OIDC token.
+        run: npm run release

@@ -1,0 +1,35 @@
+{
+	"node": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfsTrigger",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Marketing & Content", "Productivity"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/BuildPDFs-HQ/n8n-nodes-buildpdfs?tab=readme-ov-file#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://buildpdfs.com/integrations/n8n"
+			}
+		],
+		"generic": [
+			{
+				"label": "BuildPDFs Trigger events",
+				"icon": "🔔",
+				"url": "https://github.com/BuildPDFs-HQ/n8n-nodes-buildpdfs?tab=readme-ov-file#buildpdfs-trigger"
+			}
+		]
+	},
+	"alias": [
+		"buildpdfs",
+		"pdf",
+		"document ready",
+		"document viewed",
+		"pdf exported",
+		"run failed",
+		"webhook",
+		"trigger"
+	]
+}

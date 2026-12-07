@@ -1,0 +1,35 @@
+# Lint, build, test and scan on each push and pull request of the public
+# mirror BuildPDFs-HQ/n8n-nodes-buildpdfs. Inert in the pdfgen monorepo (see
+# publish.yml). Paths: the mirror holds only this package, so a change to
+# any file is a change to the package.
+
+name: CI @buildpdfs/n8n-nodes-buildpdfs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Load dist/ as n8n does
+        run: npm run smoke
+      - run: npm test
+      - name: Scan like the n8n verification
+        run: npx --yes @n8n/scan-community-package@0.44.0 .

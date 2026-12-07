@@ -1,0 +1,63 @@
+{
+	"name": "@buildpdfs/n8n-nodes-buildpdfs",
+	"version": "0.1.0",
+	"description": "Make designed, print-ready multi-page PDFs from n8n with BuildPDFs",
+	"license": "MIT",
+	"homepage": "https://buildpdfs.com/integrations/n8n",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"buildpdfs",
+		"pdf"
+	],
+	"author": {
+		"name": "Hunchbite",
+		"email": "support@buildpdfs.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/BuildPDFs-HQ/n8n-nodes-buildpdfs.git"
+	},
+	"bugs": {
+		"url": "https://github.com/BuildPDFs-HQ/n8n-nodes-buildpdfs/issues",
+		"email": "support@buildpdfs.com"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"test": "rm -rf .test-dist && tsc -p tsconfig.test.json && node --require ./.test-dist/test/offline.cjs --test .test-dist/test/*.test.cjs",
+		"smoke": "node --test scripts/smoke.cjs",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"files": [
+		"dist"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/BuildPdfsApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/BuildPdfs/BuildPdfs.node.js",
+			"dist/nodes/BuildPdfsTrigger/BuildPdfsTrigger.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "0.57.4",
+		"eslint": "9.32.0",
+		"prettier": "3.6.2",
+		"release-it": "21.1.0",
+		"typescript": "5.9.2"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}

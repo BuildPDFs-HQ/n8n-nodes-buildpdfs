@@ -1,0 +1,147 @@
+{
+  "name": "AI Agent makes a designed one-pager with BuildPDFs and returns the link",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI Agent → designed PDF → share link\nAsk in the chat, for example: \"Make a one-page flyer for a bake sale on Saturday at 10 am and give me the link.\" The agent writes the prompt, BuildPDFs designs the PDF, and the agent answers with a public link.\n\nAs a tool, the BuildPDFs node waits for the run (1 to 5 minutes) and returns the document ID, the status and the links, not a file.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential to both BuildPDFs tools.\n3. Add an OpenAI credential, or connect another chat model.\n4. Open the chat and ask for a document.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 560,
+        "width": 440
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -380,
+        -340
+      ],
+      "id": "a1f0c9d2-7b3e-4c51-9e8a-1d2f3a4b5c01",
+      "name": "Overview"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        120,
+        0
+      ],
+      "id": "b2e1d0c3-8c4f-4d62-8f9b-2e3a4b5c6d02",
+      "name": "When chat message received",
+      "webhookId": "c3f2e1d4-9d5a-4e73-9a0c-3f4b5c6d7e03"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You make designed PDF documents with BuildPDFs.\n1. To make a document, call the BuildPDFs create tool once. Write a clear prompt: purpose, audience, number of pages and every fact the user gave. Do not make up facts.\n2. The create tool waits until the document is ready (1 to 5 minutes) and returns documentId and status.\n3. If status is succeeded, call the BuildPDFs share tool with that documentId and give the user the url it returns.\n4. If status is failed, tell the user the error."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        360,
+        0
+      ],
+      "id": "d4a3f2e5-0e6b-4f84-8b1d-4a5c6d7e8f04",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        240
+      ],
+      "id": "e5b4a3f6-1f7c-4a95-9c2e-5b6d7e8f9a05",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "create",
+        "waitFor": "run",
+        "maxWaitSeconds": 600,
+        "options": {}
+      },
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfsTool",
+      "typeVersion": 1,
+      "position": [
+        440,
+        240
+      ],
+      "id": "f6c5b4a7-2a8d-4ba6-8d3f-6c7e8f9a0b06",
+      "name": "Create a document in BuildPDFs"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "share"
+      },
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfsTool",
+      "typeVersion": 1,
+      "position": [
+        620,
+        240
+      ],
+      "id": "a7d6c5b8-3b9e-4cb7-9e4a-7d8f9a0b1c07",
+      "name": "Share a document in BuildPDFs"
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a document in BuildPDFs": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Share a document in BuildPDFs": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "A chat AI Agent with two BuildPDFs tools. It designs a document from the request, waits for it, shares it and answers with the public link."
+  }
+}

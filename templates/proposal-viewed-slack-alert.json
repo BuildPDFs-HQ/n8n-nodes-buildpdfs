@@ -1,0 +1,120 @@
+{
+  "name": "Get a Slack message when a client opens your proposal",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Proposal opened → Slack\nShare a proposal from BuildPDFs (or with the Share operation). When the client opens the link, this workflow tells your team.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add a Slack credential and pick a channel.\n4. n8n must be on a public https address.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 480,
+        "width": 420
+      },
+      "id": "283be6e9-036a-5a16-80b5-6dfff5325a67",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -340,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "events": [
+          "document.viewed"
+        ]
+      },
+      "id": "05f448c9-efa3-535c-aeb4-7f6831f8083e",
+      "name": "Shared document opened",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "c47a9b7a-08f1-57cf-be97-e10bf4aa8c39"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.data.share.views }}",
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              },
+              "rightValue": 1
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d673f2d9-415c-5eae-9300-fa00c2aefa5b",
+      "name": "First view",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#sales"
+        },
+        "text": "=:eyes: *{{ $json.data.document.title }}* was just opened for the first time.\n<{{ $json.data.document.editorUrl }}|Open in BuildPDFs>",
+        "otherOptions": {}
+      },
+      "id": "63da816f-48d4-52f8-ac23-f6abc6c13905",
+      "name": "Tell sales",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        -20
+      ]
+    }
+  ],
+  "connections": {
+    "Shared document opened": {
+      "main": [
+        [
+          {
+            "node": "First view",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First view": {
+      "main": [
+        [
+          {
+            "node": "Tell sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "The BuildPDFs Trigger fires when someone opens a shared document. The first view sends a Slack message to the sales channel; later views are counted but quiet."
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "name": "Turn a form answer into a designed PDF and email it",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Form answer → designed PDF → email\nSomeone fills in the form. BuildPDFs makes a multi-page PDF from their answers and Gmail sends it to them.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add a Gmail credential.\n4. Open the form URL from the trigger and test.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.0, on n8n 2.x.",
+        "height": 500,
+        "width": 420
+      },
+      "id": "7e6d0685-6d32-54d9-80f0-15dd8639f138",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Wait For: PDF\nThe node waits for the run (1–5 min) and returns the PDF in the `data` binary field. A failed run goes to the error output.",
+        "height": 220,
+        "width": 300,
+        "color": 5
+      },
+      "id": "c231f8cd-d399-5cf5-8f19-42bb3309d5b7",
+      "name": "Note: wait",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        380,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Get your free guide",
+        "formDescription": "Tell us what the guide is about. We email you a designed PDF in a few minutes.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Topic",
+              "placeholder": "Meal prep for busy parents",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thanks! Your PDF is on its way."
+            }
+          }
+        }
+      },
+      "id": "b1de7ce3-0e26-5f06-a4d2-292a4310693c",
+      "name": "Form: what do you need?",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "056e66ab-bcae-53d2-9237-8260fe116db1"
+    },
+    {
+      "parameters": {
+        "prompt": "=Write and design a 6-page practical guide about \"{{ $json.Topic }}\" for {{ $json.Name }}. Use a clear cover, short sections, checklists and one summary page.",
+        "templateId": "",
+        "waitFor": "pdf",
+        "binaryPropertyName": "data",
+        "maxWaitSeconds": 600,
+        "options": {
+          "title": "={{ $json.Topic }} guide",
+          "type": "guide"
+        }
+      },
+      "id": "0a3bfa4e-24c4-5279-973b-620387036a1b",
+      "name": "Design the guide",
+      "type": "@buildpdfs/n8n-nodes-buildpdfs.buildPdfs",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Form: what do you need?').item.json.Email }}",
+        "subject": "=Your guide: {{ $('Form: what do you need?').item.json.Topic }}",
+        "emailType": "text",
+        "message": "=Hi {{ $('Form: what do you need?').item.json.Name }},\n\nYour guide is attached.\n\nMade with BuildPDFs.",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "data"
+              }
+            ]
+          }
+        }
+      },
+      "id": "6eb26606-d1bc-5cfa-a669-6b7f45d0f6b8",
+      "name": "Email the PDF",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        560,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Form: what do you need?').item.json.Email }}",
+        "subject": "Your guide is delayed",
+        "emailType": "text",
+        "message": "Sorry, we could not make your guide just now. We will send it soon.",
+        "options": {}
+      },
+      "id": "325c63ca-0acc-5c68-9f10-bb4a528058f3",
+      "name": "Email: could not make it",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        560,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Form: what do you need?": {
+      "main": [
+        [
+          {
+            "node": "Design the guide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Design the guide": {
+      "main": [
+        [
+          {
+            "node": "Email the PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email: could not make it",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "An n8n form collects a topic and an email address. BuildPDFs designs the PDF, and Gmail sends it as an attachment. A failed run sends a short apology instead."
+  }
+}
