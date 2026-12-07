@@ -1,6 +1,6 @@
 {
 	"name": "@buildpdfs/n8n-nodes-buildpdfs",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Make designed, print-ready multi-page PDFs from n8n with BuildPDFs",
 	"license": "MIT",
 	"homepage": "https://buildpdfs.com/integrations/n8n",
@@ -37,7 +37,8 @@
 		"access": "public"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"!dist/tsconfig.tsbuildinfo"
 	],
 	"n8n": {
 		"n8nNodesApiVersion": 1,

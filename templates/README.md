@@ -21,7 +21,7 @@ and export it again (see `docs/integrations/launch/n8n.md`).
 
 n8n's template rules for community nodes (checked by `npm test`):
 
-- The Overview names the package and its version (`@buildpdfs/n8n-nodes-buildpdfs` 0.1.0) and links the install steps. Change
+- The Overview names the package and its version (`@buildpdfs/n8n-nodes-buildpdfs` 0.1.1) and links the install steps. Change
   the version line in every file when the package version changes, after you test the template on that version.
 - No pinned data, no credentials, no ids of your own.
 - A **workflow image** goes with each submission, in case the n8n.io preview does not render a community node. The

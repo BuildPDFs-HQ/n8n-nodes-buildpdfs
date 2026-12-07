@@ -6,4 +6,4 @@
 // copied here; test/client.test.cts checks the copy against the contract
 // and the package version.
 export const CLIENT_HEADER = 'BuildPDFs-Client';
-export const CLIENT_VALUE = 'n8n/0.1.0';
+export const CLIENT_VALUE = 'n8n/0.1.1';

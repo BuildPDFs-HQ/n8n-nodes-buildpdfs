@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- First release published from GitHub Actions with npm provenance.
+- The package no longer ships the build cache file (dist/tsconfig.tsbuildinfo): 97 kB smaller.
+- Every request sends `BuildPDFs-Client: n8n/0.1.1`.
+
 ## 0.1.0
 
 - BuildPDFs node: Document (Create, Edit, Get, Get Many, Export PDF, Share), Run (Get), Template (Get Many).
