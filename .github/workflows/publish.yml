@@ -16,7 +16,7 @@
 #   The first version (0.1.0) is published by hand from the owner's laptop,
 #   because npm adds a trusted publisher only to a package that exists.
 #   Then: npm → package → Settings → Trusted Publishers → GitHub Actions:
-#     owner BuildPDFs-HQ, repository @buildpdfs/n8n-nodes-buildpdfs, workflow publish.yml
+#     owner BuildPDFs-HQ, repository n8n-nodes-buildpdfs, workflow publish.yml
 #
 # RELEASE
 #   In the mirror: npm run release (lint, build, version bump, changelog,

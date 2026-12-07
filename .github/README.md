@@ -9,7 +9,7 @@ These two workflows do **not** run in the pdfgen monorepo. GitHub reads workflow
   publish from the wrong place.
 
 The files start to run when `integrations/n8n` becomes the root of the public mirror
-`BuildPDFs-HQ/n8n-nodes-buildpdfs` (a `git subtree split`, see `docs/integrations/launch/n8n.md`). Nothing has to be
+`BuildPDFs-HQ/n8n-nodes-buildpdfs` (a fresh copy made by `scripts/mirror.sh`). Nothing has to be
 copied: the split puts `.github/workflows/` at the mirror's root.
 
 | File | Runs on | Does |
@@ -32,7 +32,7 @@ There is no npm token and no repository secret. `publish.yml` signs in to npm wi
    `RELEASE_MODE=true` is needed because `prepublishOnly` (`n8n-node prerelease`) stops a plain `npm publish`. This
    version has no provenance. Do not submit it to n8n.
 2. **Trusted Publisher (once).** npmjs.com → package → Settings → Trusted Publishers → GitHub Actions → owner
-   `BuildPDFs-HQ`, repository `@buildpdfs/n8n-nodes-buildpdfs`, workflow `publish.yml`, no environment. Then, in the same
+   `BuildPDFs-HQ`, repository `n8n-nodes-buildpdfs`, workflow `publish.yml`, no environment. Then, in the same
    settings, set publishing access to "Require two-factor authentication and disallow tokens".
 3. **Each later version, from CI.** In the mirror on `main`: `npm run release`. It bumps the version, writes the
    changelog, commits, tags and pushes; the tag starts `publish.yml`, which publishes with provenance. Submit the
