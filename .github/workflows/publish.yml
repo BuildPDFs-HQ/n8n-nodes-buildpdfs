@@ -19,8 +19,9 @@
 #     owner BuildPDFs-HQ, repository n8n-nodes-buildpdfs, workflow publish.yml
 #
 # RELEASE
-#   In the mirror: npm run release (lint, build, version bump, changelog,
-#   commit, tag, push). The tag push starts this workflow.
+#   In pdfgen: raise the version (package.json, CHANGELOG, client.ts), run
+#   scripts/mirror.sh, then push the tag X.Y.Z in the mirror. This workflow
+#   STAGES the version; the owner approves it with 2FA to make it public.
 #
 # The file name is publish.yml because n8n's docs and `n8n-node release`
 # use that name. Based on the publish.yml of the n8n-node starter
@@ -72,9 +73,14 @@ jobs:
           cache: 'npm'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Check the npm version
+      # Trusted Publishing (OIDC) + staged publishing, as in pushduck: GitHub's
+      # identity buys a short-lived credential that can only STAGE a version.
+      # Nothing is public until the owner approves it with 2FA (npmjs.com, or
+      # `npm stage approve`). No npm token exists. `npm stage` needs npm 11.21+.
+      - name: Use npm with staged publishing
         run: |
-          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) { console.error("npm " + process.argv[1] + " is older than 11.5.1"); process.exit(1); }' "$(npm --version)"
+          npm install -g npm@11.21.2
+          npm --version
 
       - name: Install dependencies
         run: npm ci
@@ -87,7 +93,23 @@ jobs:
           npm run build
           npm run smoke
 
-      - name: Release
-        # In CI, `npm run release` runs lint and build, then `npm publish`
-        # with NPM_CONFIG_PROVENANCE=true. npm signs in with the OIDC token.
-        run: npm run release
+      - name: Lint
+        run: npm run lint
+
+      - name: Stage the release on npm (with provenance)
+        env:
+          # prepublishOnly (n8n-node prerelease) stops a publish without it.
+          RELEASE_MODE: 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "@buildpdfs/n8n-nodes-buildpdfs@$VERSION" version >/dev/null 2>&1; then
+            echo "$VERSION is already on npm. Nothing to stage."
+            exit 0
+          fi
+          # --loglevel verbose: when npm refuses the OIDC exchange, it says why only at verbose.
+          npm stage publish --provenance --access public --loglevel verbose
+          {
+            echo "## Staged on npm: approve to publish"
+            echo "@buildpdfs/n8n-nodes-buildpdfs@$VERSION is staged, not public yet."
+            echo "Approve it with 2FA on npmjs.com, or: npm stage list @buildpdfs/n8n-nodes-buildpdfs, then npm stage approve <id>."
+          } >> "$GITHUB_STEP_SUMMARY"
