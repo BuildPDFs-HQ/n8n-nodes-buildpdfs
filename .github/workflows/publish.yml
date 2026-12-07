@@ -1,31 +1,22 @@
-# Publishes @buildpdfs/n8n-nodes-buildpdfs to npm with provenance when a version tag is pushed.
+# Stages @buildpdfs/n8n-nodes-buildpdfs on npm when a version tag (X.Y.Z) is pushed.
 #
-# WHERE THIS FILE RUNS
-# In the pdfgen monorepo this file is inert: GitHub reads workflows only from
-# the repository root's .github/workflows, not from integrations/n8n/.github.
-# It runs in the PUBLIC mirror BuildPDFs-HQ/n8n-nodes-buildpdfs, where
-# integrations/n8n is the repository root (git subtree split). n8n requires
-# npm provenance for verification, and npm makes provenance only for public
-# repositories, so publishing from the private monorepo cannot work.
+# It runs in the PUBLIC mirror BuildPDFs-HQ/n8n-nodes-buildpdfs. In the pdfgen
+# monorepo it is inert: GitHub reads workflows only from the repo root.
 #
-# NO SECRETS
-# This workflow uses npm Trusted Publishing (OIDC) only. There is no npm
-# token and no repository secret. Do not add one.
-#
-# ONE-TIME SETUP (owner, after the first version is on npm)
-#   The first version (0.1.0) is published by hand from the owner's laptop,
-#   because npm adds a trusted publisher only to a package that exists.
-#   Then: npm → package → Settings → Trusted Publishers → GitHub Actions:
-#     owner BuildPDFs-HQ, repository n8n-nodes-buildpdfs, workflow publish.yml
+# How it is safe (the layout of e18e/setup-publish and convex/npm-release-actions):
+# - npm Trusted Publishing (OIDC): no npm token exists anywhere.
+# - Staged publishing: CI can only STAGE a version. It is public only after the
+#   owner approves it with 2FA (npmjs.com → Staged packages, or npm stage approve).
+# - Only the last job gets id-token: write. That job runs no package code: no
+#   checkout, no install. It stages the tarball that the build job packed, after a
+#   SHA-256 check, with --ignore-scripts.
+# - Actions are pinned to commit SHAs.
 #
 # RELEASE
-#   In pdfgen: raise the version (package.json, CHANGELOG, client.ts), run
-#   scripts/mirror.sh, then push the tag X.Y.Z in the mirror. This workflow
-#   STAGES the version; the owner approves it with 2FA to make it public.
+#   In pdfgen: raise the version (package.json, CHANGELOG.md, nodes/shared/client.ts),
+#   run scripts/mirror.sh, then push the tag X.Y.Z in the mirror. Approve on npm.
 #
-# The file name is publish.yml because n8n's docs and `n8n-node release`
-# use that name. Based on the publish.yml of the n8n-node starter
-# (@n8n/node-cli 0.57.4).
+# The npm package lists this repo and publish.yml as its Trusted Publisher.
 
 name: Publish @buildpdfs/n8n-nodes-buildpdfs
 
@@ -37,21 +28,19 @@ on:
 permissions: {}
 
 jobs:
-  publish:
-    name: Publish to npm
+  test:
+    name: Check the tag, test, lint
     runs-on: ubuntu-latest
     permissions:
-      # Needed for the OIDC token: npm Trusted Publishing and provenance.
-      id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           # The full history, so the check below can find main.
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check the tag and the commit
+      - name: The tag is the version, and the commit is on main
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -65,51 +54,98 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          # npm 11.5.1 or later is needed for Trusted Publishing; Node 24 has it.
-          node-version: '24'
-          cache: 'npm'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: 24
+          cache: npm
 
-      # Trusted Publishing (OIDC) + staged publishing, as in pushduck: GitHub's
-      # identity buys a short-lived credential that can only STAGE a version.
-      # Nothing is public until the owner approves it with 2FA (npmjs.com, or
-      # `npm stage approve`). No npm token exists. `npm stage` needs npm 11.21+.
-      - name: Use npm with staged publishing
-        run: |
-          npm install -g npm@11.21.2
-          npm --version
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Test
-        run: npm test
-
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run lint
       - name: Build and load dist/ as n8n does
         run: |
           npm run build
           npm run smoke
 
-      - name: Lint
-        run: npm run lint
+  build:
+    name: Pack the tarball
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+      name: ${{ steps.pack.outputs.name }}
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
 
-      - name: Stage the release on npm (with provenance)
-        env:
-          # prepublishOnly (n8n-node prerelease) stops a publish without it.
-          RELEASE_MODE: 'true'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+
+      - id: pack
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "@buildpdfs/n8n-nodes-buildpdfs@$VERSION" version >/dev/null 2>&1; then
-            echo "$VERSION is already on npm. Nothing to stage."
+          TARBALL=$(npm pack --ignore-scripts | tail -n 1)
+          {
+            echo "tarball=$TARBALL"
+            echo "sha256=$(sha256sum "$TARBALL" | cut -d' ' -f1)"
+            echo "name=$(node -p "require('./package.json').name")"
+            echo "version=$(node -p "require('./package.json').version")"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tarball
+          path: ${{ steps.pack.outputs.tarball }}
+          if-no-files-found: error
+
+  stage:
+    name: Stage on npm (approve with 2FA)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      # The OIDC token for Trusted Publishing and provenance. Only this job has it.
+      id-token: write
+    env:
+      TARBALL: ${{ needs.build.outputs.tarball }}
+      SHA256: ${{ needs.build.outputs.sha256 }}
+      PACKAGE: ${{ needs.build.outputs.name }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          # npm stage needs npm 11.21 or later; Node 24.22.1 ships it.
+          node-version: 24.22.1
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: tarball
+
+      - name: Check the tarball and npm
+        run: |
+          echo "$SHA256  $TARBALL" | sha256sum -c -
+          node -e 'const [a,b]=process.argv[1].split(".").map(Number); if (a < 11 || (a === 11 && b < 21)) { console.error("npm " + process.argv[1] + " has no npm stage (needs 11.21+)"); process.exit(1) }' "$(npm --version)"
+
+      - name: Stage
+        run: |
+          if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
+            echo "$PACKAGE@$VERSION is already on npm. Nothing to stage."
             exit 0
           fi
           # --loglevel verbose: when npm refuses the OIDC exchange, it says why only at verbose.
-          npm stage publish --provenance --access public --loglevel verbose
+          npm stage publish "$TARBALL" --ignore-scripts --provenance --access public --loglevel verbose
           {
             echo "## Staged on npm: approve to publish"
-            echo "@buildpdfs/n8n-nodes-buildpdfs@$VERSION is staged, not public yet."
-            echo "Approve it with 2FA on npmjs.com, or: npm stage list @buildpdfs/n8n-nodes-buildpdfs, then npm stage approve <id>."
+            echo "$PACKAGE@$VERSION (source $GITHUB_SHA) is staged, not public yet."
+            echo "Approve with 2FA on npmjs.com → Staged packages, or: npm stage list $PACKAGE, then npm stage approve <id>."
           } >> "$GITHUB_STEP_SUMMARY"
