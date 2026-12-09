@@ -26,7 +26,7 @@ export class BuildPdfsApi implements ICredentialType {
 			required: true,
 			placeholder: 'bp_live_...',
 			description:
-				'Make a key in BuildPDFs: <a href="https://buildpdfs.com/dashboard/settings?tab=api-keys">Settings → API & apps</a>. It starts with bp_live_. Keys need a paid BuildPDFs plan.',
+				'Make a key in BuildPDFs: <a href="https://buildpdfs.com/dashboard/settings?tab=api-keys">Settings → API & apps</a>. It starts with bp_live_.',
 		},
 		{
 			displayName: 'API URL',

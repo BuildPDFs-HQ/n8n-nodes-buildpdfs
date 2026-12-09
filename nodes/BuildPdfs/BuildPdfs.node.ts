@@ -230,9 +230,10 @@ export class BuildPdfs implements INodeType {
 						)) as IDataObject;
 					}
 
-					if (waitFor !== 'nothing' && run) {
+					const waited = waitFor !== 'nothing' && run !== null;
+					if (waited) {
 						const maxWaitSeconds = this.getNodeParameter('maxWaitSeconds', i, 600) as number;
-						run = await waitForRun.call(this, run, maxWaitSeconds, i);
+						run = await waitForRun.call(this, run as IDataObject, maxWaitSeconds, i);
 						if (run.status !== 'succeeded') {
 							throw new NodeOperationError(
 								this.getNode(),
@@ -244,28 +245,36 @@ export class BuildPdfs implements INodeType {
 						}
 					}
 
-					if (asTool) {
-						const pdf = waitFor === 'pdf' ? await requestExport.call(this, documentId, i) : null;
-						// Edit gives only the run: get the document for its title and links.
-						document ??= (await apiRequest.call(
+					// After a run, get the document again: its title and latest run change during the run.
+					// Edit gives only the run, so an agent needs the document for its title and links.
+					if (waited || (asTool && !document)) {
+						document = (await apiRequest.call(
 							this,
 							'GET',
 							`/documents/${encodeURIComponent(documentId)}`,
 							{ itemIndex: i },
 						)) as IDataObject;
+					}
+
+					if (asTool) {
+						const pdf = waitFor === 'pdf' ? await requestExport.call(this, documentId, i) : null;
 						returnData.push({ json: toolResult({ documentId, document, run, pdf }), pairedItem: { item: i } });
 						continue;
 					}
 
-					const json: IDataObject =
-						operation === 'create' ? { document, run } : { documentId, run };
-					if (waitFor === 'pdf') {
-						const binaryPropertyName = this.getNodeParameter('binaryPropertyName', i) as string;
-						const pdf = await exportPdf.call(this, documentId, binaryPropertyName, i);
-						returnData.push({ json: { ...json, export: pdf.json }, binary: pdf.binary, pairedItem: { item: i } });
-					} else {
-						returnData.push({ json, pairedItem: { item: i } });
-					}
+					const pdf =
+						waitFor === 'pdf'
+							? await exportPdf.call(this, documentId, this.getNodeParameter('binaryPropertyName', i) as string, i)
+							: null;
+					// The short fields come first, so the next node can map them (for example
+					// {{ $json.documentId }}). "document", "run" and "export" stay for older workflows.
+					const json: IDataObject = {
+						...toolResult({ documentId, document, run, pdf: pdf?.json }),
+						...(document ? { document } : {}),
+						run,
+						...(pdf ? { export: pdf.json } : {}),
+					};
+					returnData.push({ json, ...(pdf ? { binary: pdf.binary } : {}), pairedItem: { item: i } });
 					continue;
 				}
 

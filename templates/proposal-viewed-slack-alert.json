@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Proposal opened → Slack\nShare a proposal from BuildPDFs (or with the Share operation). When the client opens the link, this workflow tells your team.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add a Slack credential and pick a channel.\n4. n8n must be on a public https address.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.1, on n8n 2.x.",
+        "content": "## Proposal opened → Slack\nShare a proposal from BuildPDFs (or with the Share operation). When the client opens the link, this workflow tells your team.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys)) and add a **BuildPDFs API** credential.\n3. Add a Slack credential and pick a channel.\n4. n8n must be on a public https address.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.2, on n8n 2.x.",
         "height": 480,
         "width": 420
       },

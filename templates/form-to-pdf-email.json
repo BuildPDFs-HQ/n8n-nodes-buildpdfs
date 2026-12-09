@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Form answer → designed PDF → email\nSomeone fills in the form. BuildPDFs makes a multi-page PDF from their answers and Gmail sends it to them.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add a Gmail credential.\n4. Open the form URL from the trigger and test.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.1, on n8n 2.x.",
+        "content": "## Form answer → designed PDF → email\nSomeone fills in the form. BuildPDFs makes a multi-page PDF from their answers and Gmail sends it to them.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys)) and add a **BuildPDFs API** credential.\n3. Add a Gmail credential.\n4. Open the form URL from the trigger and test.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.2, on n8n 2.x.",
         "height": 500,
         "width": 420
       },

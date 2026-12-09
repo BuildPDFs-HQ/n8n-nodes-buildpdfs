@@ -8,12 +8,20 @@ import { fakeContext, httpError } from './fake.cjs';
 
 const API = 'https://api.test/api/v1';
 const RUN = { id: 'run-1', documentId: 'doc-1', status: 'running', error: null };
+// The document as GET /documents/{id} gives it after the run: the run named it.
+const FRESH_DOC = {
+	id: 'doc-1',
+	title: 'Welcome workbook for Sam',
+	editorUrl: 'https://buildpdfs.com/dashboard/documents/doc-1',
+	shareUrl: null,
+	latestRun: { ...RUN, status: 'succeeded' },
+};
 const PDF = { url: 'https://files.test/doc-1.pdf?sig=x', filename: 'Guide.pdf', pages: 4, bytes: 9, expiresAt: 'z' };
 
 const run = (node: BuildPdfs, context: unknown) => node.execute.call(context as IExecuteFunctions);
 
 describe('BuildPDFs node: requests', () => {
-	it('Create with Wait For PDF: create, poll until it ends (2 s, 3 s), export, download', async () => {
+	it('Create with Wait For PDF: create, poll until it ends (2 s, 3 s), get the document again, export, download', async () => {
 		let polls = 0;
 		const { context, calls } = fakeContext({
 			params: {
@@ -29,6 +37,7 @@ describe('BuildPDFs node: requests', () => {
 			routes: [
 				[`POST ${API}/documents`, () => ({ document: { id: 'doc-1', title: 'Guide' }, run: RUN })],
 				[`GET ${API}/runs/run-1`, () => ({ ...RUN, status: ++polls < 2 ? 'running' : 'succeeded' })],
+				[`GET ${API}/documents/doc-1`, () => FRESH_DOC],
 				[`POST ${API}/documents/doc-1/export`, () => PDF],
 				[`GET ${PDF.url}`, () => new Uint8Array([37, 80, 68, 70]).buffer],
 			],
@@ -41,16 +50,35 @@ describe('BuildPDFs node: requests', () => {
 				`POST ${API}/documents auth`,
 				`GET ${API}/runs/run-1 auth`,
 				`GET ${API}/runs/run-1 auth`,
+				`GET ${API}/documents/doc-1 auth`,
 				`POST ${API}/documents/doc-1/export auth`,
 				`GET ${PDF.url} no-auth`,
 			],
 		);
 		assert.deepEqual(calls[0].body, { prompt: 'A 4-page guide', templateId: 'tpl-9', title: 'Guide' });
 		assert.equal(calls[0].headers?.['Idempotency-Key'], 'n8n-exec-7-node-1-create-0');
-		assert.equal(calls[4].encoding, 'arraybuffer');
+		assert.equal(calls[5].encoding, 'arraybuffer');
 		assert.equal(out.length, 1);
 		assert.equal((out[0].json.run as { status: string }).status, 'succeeded');
 		assert.deepEqual(out[0].json.export, PDF);
+		// The fields to map in the next node, from the document after the run.
+		assert.deepEqual(
+			{ ...out[0].json, document: undefined, run: undefined, export: undefined },
+			{
+				documentId: 'doc-1',
+				title: 'Welcome workbook for Sam',
+				editorUrl: FRESH_DOC.editorUrl,
+				runId: 'run-1',
+				status: 'succeeded',
+				pdfUrl: PDF.url,
+				pdfExpiresAt: 'z',
+				pages: 4,
+				document: undefined,
+				run: undefined,
+				export: undefined,
+			},
+		);
+		assert.deepEqual(out[0].json.document, FRESH_DOC);
 		assert.equal(out[0].binary?.pdf.fileName, 'Guide.pdf');
 		assert.equal(out[0].binary?.pdf.mimeType, 'application/pdf');
 		assert.equal(out[0].binary?.pdf.data, Buffer.from('%PDF').toString('base64'));
@@ -64,7 +92,13 @@ describe('BuildPDFs node: requests', () => {
 		});
 		const [out] = await run(new BuildPdfs(), context);
 		assert.equal(calls.length, 1);
-		assert.deepEqual(out[0].json, { document: { id: 'doc-1' }, run: RUN });
+		assert.deepEqual(out[0].json, {
+			documentId: 'doc-1',
+			runId: 'run-1',
+			status: 'running',
+			document: { id: 'doc-1' },
+			run: RUN,
+		});
 	});
 
 	it('Create without a prompt makes no run and does not poll', async () => {
@@ -89,12 +123,23 @@ describe('BuildPDFs node: requests', () => {
 				maxWaitSeconds: 60,
 				options: { callbackUrl: 'https://n8n.example.com/webhook-waiting/5' },
 			},
-			routes: [[`POST ${API}/documents/doc-1/messages`, () => ({ ...RUN, status: 'succeeded' })]],
+			routes: [
+				[`POST ${API}/documents/doc-1/messages`, () => ({ ...RUN, status: 'succeeded' })],
+				[`GET ${API}/documents/doc-1`, () => FRESH_DOC],
+			],
 		});
 		const [out] = await run(new BuildPdfs(), context);
 		assert.deepEqual(calls[0].body, { prompt: 'Darker cover', callbackUrl: 'https://n8n.example.com/webhook-waiting/5' });
 		assert.equal(calls[0].headers?.['Idempotency-Key'], 'n8n-exec-7-node-1-edit-0');
-		assert.deepEqual(out[0].json, { documentId: 'doc-1', run: { ...RUN, status: 'succeeded' } });
+		assert.deepEqual(out[0].json, {
+			documentId: 'doc-1',
+			title: 'Welcome workbook for Sam',
+			editorUrl: FRESH_DOC.editorUrl,
+			runId: 'run-1',
+			status: 'succeeded',
+			document: FRESH_DOC,
+			run: { ...RUN, status: 'succeeded' },
+		});
 	});
 
 	it('a failed run fails the item with the reason, or gives an error item with Continue On Fail', async () => {
@@ -166,6 +211,42 @@ describe('BuildPDFs node: requests', () => {
 	});
 });
 
+describe('BuildPDFs node: fields', () => {
+	/** The fields n8n shows for an operation (as a normal node), in their order. */
+	const shown = (resource: string, operation: string) =>
+		new BuildPdfs().description.properties.filter((p) => {
+			const show = p.displayOptions?.show;
+			if (!show) return true;
+			if (show.resource && !show.resource.includes(resource)) return false;
+			if (show.operation && !show.operation.includes(operation)) return false;
+			if (show['@tool'] && show['@tool'][0] !== false) return false;
+			return true;
+		});
+
+	it('every operation with a document shows Document first after the operation, and at most one Options, last', () => {
+		for (const operation of ['edit', 'export', 'get', 'getShare', 'share']) {
+			const names = shown('document', operation)
+				.map((p) => p.name)
+				.filter((name) => name !== 'resource' && name !== 'operation');
+			assert.equal(names[0], 'documentId', operation);
+			const options = shown('document', operation).filter((p) => p.type === 'collection');
+			assert.ok(options.length <= 1, `${operation}: ${options.length} Options collections`);
+			if (options.length) assert.equal(names[names.length - 1], options[0].name, operation);
+		}
+		assert.deepEqual(
+			shown('document', 'share').map((p) => p.name).filter((name) => name !== 'resource' && name !== 'operation'),
+			['documentId', 'shareOptions'],
+		);
+	});
+
+	it('the Document field starts in By ID mode, to map {{ $json.documentId }} from an earlier node', () => {
+		const field = shown('document', 'share').find((p) => p.name === 'documentId');
+		assert.deepEqual(field?.default, { mode: 'id', value: '' });
+		assert.equal(field?.modes?.[0].name, 'id');
+		assert.match(String(field?.modes?.[0].placeholder), /\{\{ \$json\.documentId \}\}/);
+	});
+});
+
 describe('BuildPDFs node: as an AI Agent tool', () => {
 	const TOOL = '@buildpdfs/n8n-nodes-buildpdfs.buildPdfsTool';
 	const DOC = { id: 'doc-1', title: 'Bake sale flyer', editorUrl: 'https://buildpdfs.com/dashboard/documents/doc-1', shareUrl: null };
@@ -192,12 +273,18 @@ describe('BuildPDFs node: as an AI Agent tool', () => {
 			nodeType: TOOL,
 			params: { resource: 'document', operation: 'create', prompt: 'A flyer', templateId: '', waitFor: 'run', maxWaitSeconds: 60, options: {} },
 			routes: [
-				[`POST ${API}/documents`, () => ({ document: DOC, run: RUN })],
+				// Before the run the document has no title yet.
+				[`POST ${API}/documents`, () => ({ document: { ...DOC, title: 'Untitled document' }, run: RUN })],
 				[`GET ${API}/runs/run-1`, () => ({ ...RUN, status: 'succeeded' })],
+				[`GET ${API}/documents/doc-1`, () => DOC],
 			],
 		});
 		const [out] = await run(new BuildPdfs(), context);
-		assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), [`POST ${API}/documents`, `GET ${API}/runs/run-1`]);
+		assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), [
+			`POST ${API}/documents`,
+			`GET ${API}/runs/run-1`,
+			`GET ${API}/documents/doc-1`,
+		]);
 		assert.equal(out[0].binary, undefined);
 		assert.deepEqual(out[0].json, {
 			documentId: 'doc-1',
@@ -214,6 +301,7 @@ describe('BuildPDFs node: as an AI Agent tool', () => {
 			params: { resource: 'document', operation: 'create', prompt: 'A flyer', templateId: '', waitFor: 'pdf', maxWaitSeconds: 60, options: {} },
 			routes: [
 				[`POST ${API}/documents`, () => ({ document: DOC, run: { ...RUN, status: 'succeeded' } })],
+				[`GET ${API}/documents/doc-1`, () => DOC],
 				[`POST ${API}/documents/doc-1/export`, () => PDF],
 			],
 		});

@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Sheet row → PDF report → Drive → link back\nColumns: `Client`, `Brief`, `Status`, `PDF`, `Share link`.\nSet Status to **Ready** to make a report.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys), paid plan) and add a **BuildPDFs API** credential.\n3. Add Google Sheets and Google Drive credentials and pick your sheet and folder.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.1, on n8n 2.x.",
+        "content": "## Sheet row → PDF report → Drive → link back\nColumns: `Client`, `Brief`, `Status`, `PDF`, `Share link`.\nSet Status to **Ready** to make a report.\n\n**Setup**\n1. Install the community node `@buildpdfs/n8n-nodes-buildpdfs` ([install steps](https://docs.n8n.io/integrations/community-nodes/installation/)). Self-hosted n8n, or n8n Cloud once the node is verified.\n2. Make an API key in BuildPDFs ([Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys)) and add a **BuildPDFs API** credential.\n3. Add Google Sheets and Google Drive credentials and pick your sheet and folder.\n\nCommunity node version: `@buildpdfs/n8n-nodes-buildpdfs` 0.1.2, on n8n 2.x.",
         "height": 500,
         "width": 440
       },

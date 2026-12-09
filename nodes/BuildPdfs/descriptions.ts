@@ -127,10 +127,17 @@ const documentLocator: INodeProperties = {
 	displayName: 'Document',
 	name: 'documentId',
 	type: 'resourceLocator',
-	default: { mode: 'list', value: '' },
+	default: { mode: 'id', value: '' },
 	required: true,
 	description: 'The document to use',
+	hint: 'Map the documentId from an earlier BuildPDFs node, for example {{ $json.documentId }}',
 	modes: [
+		{
+			displayName: 'By ID',
+			name: 'id',
+			type: 'string',
+			placeholder: 'e.g. {{ $json.documentId }}',
+		},
 		{
 			displayName: 'From List',
 			name: 'list',
@@ -153,16 +160,10 @@ const documentLocator: INodeProperties = {
 			],
 			extractValue: { type: 'regex', regex: '/documents/([^/?#]+)' },
 		},
-		{
-			displayName: 'ID',
-			name: 'id',
-			type: 'string',
-			placeholder: '01970000-0000-7000-8000-000000000001',
-		},
 	],
 };
 
-/** The document field for the given operations: a list for people, an ID from the model for an agent. */
+/** The document field for the given operations: an ID (mapped from an earlier node) or a list for people, an ID from the model for an agent. */
 const documentField = (operations: string[]): INodeProperties[] => [
 	{ ...documentLocator, displayOptions: show('document', operations, NODE) },
 	{
@@ -219,24 +220,6 @@ const waitProperties = (operation: string): INodeProperties[] => [
 		default: 'run',
 		description:
 			'A run takes 1 to 5 minutes. The answer has the document ID, the status and the editor link.',
-	},
-	{
-		displayName: 'Options',
-		name: 'shareOptions',
-		type: 'collection',
-		placeholder: 'Add Option',
-		default: {},
-		displayOptions: show('document', ['share']),
-		options: [
-			{
-				displayName: 'Let People Make a Copy',
-				name: 'allowCopy',
-				type: 'boolean',
-				default: false,
-				description:
-					'Whether people with the link can make their own editable copy (they need a BuildPDFs account). Not added: the link keeps its setting (off for a new link).',
-			},
-		],
 	},
 	{
 		displayName: 'Put Output File in Field',
@@ -425,6 +408,24 @@ export const documentProperties: INodeProperties[] = [
 
 	// export, get, getShare, share
 	...documentField(['export', 'get', 'getShare', 'share']),
+	{
+		displayName: 'Options',
+		name: 'shareOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: show('document', ['share']),
+		options: [
+			{
+				displayName: 'Let People Make a Copy',
+				name: 'allowCopy',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether people with the link can make their own editable copy (they need a BuildPDFs account). Not added: the link keeps its setting (off for a new link).',
+			},
+		],
+	},
 	{
 		displayName: 'Put Output File in Field',
 		name: 'binaryPropertyName',

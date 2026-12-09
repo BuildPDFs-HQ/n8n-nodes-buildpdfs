@@ -43,7 +43,7 @@ The node can be used as a tool by the n8n AI Agent. See [Use with the AI Agent](
 
 ## Credentials
 
-To connect, you need a **paid BuildPDFs plan**. API keys do not work on the free plan.
+To connect, you need a BuildPDFs API key.
 
 1. Sign in to BuildPDFs and open [Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys). Make
    a key and name it `n8n`. It starts with `bp_live_`. BuildPDFs shows it once: copy it.
@@ -83,9 +83,9 @@ agent gets text it can read, not a file:
 | Field | Default as a tool | Default as a normal node |
 |---|---|---|
 | Prompt (Create, Edit) | Written by the model | Empty (you write it) |
-| Document (Edit, Export PDF, Get, Share) | The document ID, from the model | Pick from the list |
+| Document (Edit, Export PDF, Get, Share) | The document ID, from the model | By ID: map `{{ $json.documentId }}` from an earlier node, or pick from the list |
 | Wait For (Create, Edit) | **Run to End** | **PDF** (a file in the binary field) |
-| Output of Create and Edit | Short: `documentId`, `title`, `editorUrl`, `shareUrl` (if shared), `runId`, `status`, `error` | The document and the run |
+| Output of Create and Edit | Short: `documentId`, `title`, `editorUrl`, `shareUrl` (if shared), `runId`, `status`, `error` | The same short fields (and `pdfUrl`, `pdfExpiresAt`, `pages` with Wait For: PDF), then `document`, `run` and `export` |
 | Wait For: PDF Link, and Export PDF | `pdfUrl` (a signed download link), `pdfExpiresAt`, `pages`. No file | The PDF in a binary field |
 
 To fix a value instead, change the field: the model then does not get that input.
@@ -144,7 +144,7 @@ See [plans and credits](https://buildpdfs.com/pricing).
 | You see | Do this |
 |---|---|
 | The credential test fails, or `unauthorized` (401) | Copy the key again from [Settings → API & apps](https://buildpdfs.com/dashboard/settings?tab=api-keys). |
-| 403 on every call with a good key | The account is on the free plan. API keys need a paid BuildPDFs plan. |
+| 403 on every call with a good key | BuildPDFs refused access for this account. Check your plan in BuildPDFs Settings. |
 | `insufficient_credits` (402) | Buy credits or change your plan in BuildPDFs, then run the item again. |
 | `A run is still going… (run_in_progress)` (409) | One run at a time per document. Wait for it (Run → Get), then edit again. |
 | "The run is still going after … seconds" | The run goes on. Raise **Max Wait**, or use the callback pattern or the BuildPDFs Trigger. |
@@ -153,8 +153,7 @@ See [plans and credits](https://buildpdfs.com/pricing).
 
 ## Compatibility
 
-Built and tested with `n8n-workflow` 2.48.3 and `@n8n/node-cli` 0.57.4 (n8n 2.x). Works with your BuildPDFs account
-on a paid plan.
+Built and tested with `n8n-workflow` 2.48.3 and `@n8n/node-cli` 0.57.4 (n8n 2.x). Works with your BuildPDFs account.
 
 ## Development
 
